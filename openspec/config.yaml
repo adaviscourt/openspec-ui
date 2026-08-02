@@ -1,0 +1,55 @@
+schema: spec-driven
+
+# Project context (optional)
+# This is shown to AI when creating artifacts.
+# Add your tech stack, conventions, style guides, domain knowledge, etc.
+# Example:
+#   context: |
+#     Tech stack: TypeScript, React, Node.js
+#     We use conventional commits
+#     Domain: e-commerce platform
+context: |
+  This project follows conventional standards for git history:
+    - Conventional Commits (e.g., "feat:", "fix:", "docs:", "refactor:")
+    - Conventional branch names (e.g., "feat/<scope>", "fix/<scope>", "chore/<scope>")
+  Changes are implemented on a dedicated feature branch and delivered via a
+  pull request created with the GitHub CLI (`gh`). Do not commit work directly
+  to the main branch.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always include a "Non-goals" section
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
+operations:
+  apply:
+    guidance:
+      - >-
+        Create a dedicated branch for the change before implementing, named
+        with a conventional prefix matching the change type (e.g.
+        feat/<scope>, fix/<scope>, refactor/<scope>).
+      - >-
+        Commit work incrementally using Conventional Commit messages (e.g.
+        "feat: add login form", "fix: correct token refresh").
+      - Do not commit directly to the main branch.
+      - >-
+        When implementation is complete, push the branch and open a pull
+        request using the GitHub CLI (gh pr create).
+      - >-
+        Reference the OpenSpec change name in the pull request description.
