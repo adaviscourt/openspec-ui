@@ -23,8 +23,8 @@ subdirectory of one). Requires the `openspec` CLI on PATH.
   task progress bars, and specs with requirement counts.
 - **Kanban** — a pipeline view of changes by stage, for at-a-glance status.
 - **Detail view** — renders a change's artifacts (`proposal.md`, `design.md`,
-  `specs/**`, `tasks.md`) read-only, preserving ASCII diagrams and monospace
-  formatting. Switch artifacts with arrow keys.
+  `specs/**`, `tasks.md`) read-only as markdown (ASCII diagrams and code
+  blocks stay aligned in monospace). Switch artifacts with arrow keys.
 - **Edit** — press `e` to open the current artifact in `$EDITOR`; the view
   reloads from disk when the editor exits.
 - **New change** — press `n` to create a change via `openspec new change`.
@@ -41,6 +41,22 @@ replaceable (a future SvelteKit web UI could reuse the same data contract).
 
 Alpha. Built with [Textual](https://textual.textualize.io/). Supports OpenSpec
 CLI `1.7.x` (`@fission-ai/openspec`).
+
+## Contributing
+
+This project follows the OpenSpec spec-driven workflow (`openspec/`).
+
+Git history uses **Conventional Commits** and **conventional branch names**:
+
+- Branches: `feat/<scope>`, `fix/<scope>`, `refactor/<scope>`, `chore/<scope>`, …
+- Commits: `feat:`, `fix:`, `docs:`, `refactor:`, `chore:`, … (with a scope
+  when helpful, e.g. `feat: add kanban view`).
+- Never commit directly to `main`. Work on a dedicated branch and open a pull
+  request with the GitHub CLI (`gh pr create`), referencing the OpenSpec change
+  name in the PR description.
+
+For changes managed through OpenSpec, see `openspec/config.yaml` for the
+project context and per-operation guidance that the openspec skills follow.
 
 ## License
 
