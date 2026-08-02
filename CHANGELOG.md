@@ -1,3 +1,9 @@
+## v0.2.1 (2026-08-02)
+
+### Fix
+
+- **release**: tolerate NO_COMMITS_TO_BUMP on chore/docs-only pushes
+
 ## v0.2.0 (2026-08-02)
 
 ### Feat
