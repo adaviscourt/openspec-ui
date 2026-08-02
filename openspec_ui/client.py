@@ -102,6 +102,11 @@ class OpenSpecClient:
 
     def __init__(self, openspec_cmd: str = "openspec") -> None:
         self._cmd = openspec_cmd
+        # Cached openspec root (resolved once via `openspec list --json`); reused
+        # so the mtime probe below does not shell out on every tick.
+        self._root_cache: Path | None = None
+        # mtime snapshot used by `has_changed()`. None means "needs baselining".
+        self._mtime_cache: dict[str, float | None] | None = None
 
     # -- root resolution -------------------------------------------------
 
@@ -154,7 +159,8 @@ class OpenSpecClient:
         root_path = root_obj.get("path") if isinstance(root_obj, dict) else None
         if not root_path:
             raise OpenSpecError("Could not resolve openspec root from `openspec list`.")
-        return Path(root_path)
+        self._root_cache = Path(root_path)
+        return self._root_cache
 
     def list_changes(self) -> list[Change]:
         data = self._run_json(["list"])
@@ -192,6 +198,81 @@ class OpenSpecClient:
             for entry in archive_dir.iterdir()
             if entry.is_dir() and not entry.name.startswith(".")
         )
+
+    # -- change probe (mtime-gated; no subprocess) ----------------------
+
+    @staticmethod
+    def _stat_into(snap: dict[str, float | None], path: Path) -> None:
+        """Record a path's mtime, or None if it is absent.
+
+        A None entry is a real signal: a file appearing/disappearing (e.g. a
+        change gaining a `tasks.md`, or a change being added/removed) flips an
+        entry between None and a float, which `has_changed` detects.
+        """
+        try:
+            snap[str(path)] = path.stat().st_mtime
+        except FileNotFoundError:
+            snap[str(path)] = None
+
+    def _probe_mtimes(self, root: Path) -> dict[str, float | None]:
+        """Cheap stat-only snapshot of the files that determine card position.
+
+        Covers: the changes dir + each change's `tasks.md` + the archive dir
+        (add/remove/progress signals), and the specs dir + each spec's `spec.md`
+        (for the dashboard's spec listing). No subprocess — just `os.stat`.
+        """
+        snap: dict[str, float | None] = {}
+        changes_dir = root / "openspec" / "changes"
+        self._stat_into(snap, changes_dir)
+        self._stat_into(snap, changes_dir / "archive")
+        if changes_dir.is_dir():
+            for entry in changes_dir.iterdir():
+                if (
+                    not entry.is_dir()
+                    or entry.name == "archive"
+                    or entry.name.startswith(".")
+                ):
+                    continue
+                # stat the change dir (add/remove bumps parent mtime too) and
+                # its tasks.md (progress flips).
+                self._stat_into(snap, entry / "tasks.md")
+        specs_dir = root / "openspec" / "specs"
+        self._stat_into(snap, specs_dir)
+        if specs_dir.is_dir():
+            for entry in specs_dir.iterdir():
+                if not entry.is_dir() or entry.name.startswith("."):
+                    continue
+                self._stat_into(snap, entry / "spec.md")
+        return snap
+
+    def has_changed(self) -> bool:
+        """Return True iff a determining file's mtime moved since the last call.
+
+        Cheap (stat-only) gate used by the live-refresh poller to decide whether
+        to shell out to `openspec list`. The cache is updated in place, so a
+        second call after a reported change returns False (idempotent). The very
+        first call, and any call after `reset_change_cache()`, baselines against
+        the current state and returns False — so opening a screen or a manual
+        refresh does not immediately re-fire.
+        """
+        root = self.root()  # cached after first resolve; no subprocess on ticks
+        snap = self._probe_mtimes(root)
+        if self._mtime_cache is None:
+            self._mtime_cache = snap
+            return False
+        changed = snap != self._mtime_cache
+        if changed:
+            self._mtime_cache = snap
+        return changed
+
+    def reset_change_cache(self) -> None:
+        """Re-baseline the mtime cache so the next poll does not re-fire.
+
+        Called after a *forced* manual refresh (`r`), which reads current state
+        directly; without this, a stale cache could trigger one redundant poll
+        reload. The next `has_changed()` call baselines silently.
+        """
+        self._mtime_cache = None
 
     def list_specs(self) -> list[Spec]:
         data = self._run_json(["list", "--specs"])

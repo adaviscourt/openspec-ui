@@ -46,6 +46,7 @@ class KanbanScreen(Screen):
         Binding("d", "dashboard", "Dashboard", show=True),
         Binding("n", "new", "New", show=True),
         Binding("r", "refresh", "Refresh", show=True),
+        Binding("p", "toggle_live", "Live", show=True),
         Binding("left", "focus_prev", "Prev column", show=True),
         Binding("right", "focus_next", "Next column", show=True),
         Binding("h", "focus_prev", show=False),
@@ -71,6 +72,9 @@ class KanbanScreen(Screen):
         self.reload()
         # Start focus on the first column that has cards (or the first column).
         self._focus_initial_column()
+        # Live refresh: poll for external changes (agent edits, edits in
+        # another window) on a cheap mtime-gated cadence.
+        self.set_interval(1.0, self._tick)
 
     # -- data ------------------------------------------------------------
 
@@ -92,6 +96,31 @@ class KanbanScreen(Screen):
             grouped[change.stage].append(change)
         for stage, col in self._columns.items():
             col.set_cards(grouped[stage])
+        self._render_title()
+
+    # -- live refresh ----------------------------------------------------
+
+    def _render_title(self) -> None:
+        self.query_one("#title", Static).update(
+            f"[b]Kanban — change pipeline[/b]  {self.app.live_label}"  # type: ignore[attr-defined]
+        )
+
+    def _tick(self) -> None:
+        # Only poll when this screen is visible (top of the stack), live refresh
+        # is on, and the app isn't suspended into $EDITOR. The mtime probe is
+        # cheap (stat-only); reload only fires when something actually moved.
+        if not self.app.live_refresh:  # type: ignore[attr-defined]
+            return
+        if self is not self.app.screen:  # type: ignore[attr-defined]
+            return
+        if self.app.foreground_busy():  # type: ignore[attr-defined]
+            return
+        try:
+            if self.client().has_changed():
+                self.reload()
+        except Exception:
+            # Never let the poller crash the app; the next tick will retry.
+            pass
 
     def _focus_initial_column(self) -> None:
         target: ListView | None = None
@@ -149,3 +178,10 @@ class KanbanScreen(Screen):
 
     def action_refresh(self) -> None:
         self.reload()
+        # Re-baseline the change cache so a stale mtime snapshot doesn't trigger
+        # one redundant poll reload immediately after a forced refresh.
+        self.client().reset_change_cache()
+
+    def action_toggle_live(self) -> None:
+        self.app.toggle_live_refresh()  # type: ignore[attr-defined]
+        self._render_title()

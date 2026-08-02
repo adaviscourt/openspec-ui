@@ -59,6 +59,11 @@ class OpenSpecUIApp(App):
         super().__init__()
         self.client = client
         self.root = root
+        # Ephemeral live-refresh state (NOT persisted — thin-client invariant):
+        # `live_refresh` toggles the poller; `_in_editor` flags a suspended
+        # $EDITOR session so polling never races a half-saved file.
+        self.live_refresh: bool = True
+        self._in_editor: bool = False
 
     # -- lifecycle -------------------------------------------------------
 
@@ -96,6 +101,25 @@ class OpenSpecUIApp(App):
         screen = self.screen
         if hasattr(screen, "reload"):
             screen.reload()
+
+    # -- live refresh ----------------------------------------------------
+
+    def toggle_live_refresh(self) -> None:
+        """Flip the ephemeral live-refresh flag (not persisted)."""
+        self.live_refresh = not self.live_refresh
+
+    def foreground_busy(self) -> bool:
+        """True when polling should skip: the app is suspended into $EDITOR.
+
+        (Modals and non-top screens are handled by each screen's own "am I the
+        top screen?" check in its tick.)
+        """
+        return self._in_editor
+
+    @property
+    def live_label(self) -> str:
+        """Glyph shown in screen titles so the live/paused state is always visible."""
+        return "[green]● live[/green]" if self.live_refresh else "[dim]○ paused[/dim]"
 
     # -- modal actions ---------------------------------------------------
 

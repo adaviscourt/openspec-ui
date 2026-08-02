@@ -22,6 +22,7 @@ class DashboardScreen(Screen):
         Binding("k", "kanban", "Kanban", show=True),
         Binding("n", "new", "New", show=True),
         Binding("r", "refresh", "Refresh", show=True),
+        Binding("p", "toggle_live", "Live", show=True),
         Binding("enter", "open_selected", "Open", show=True),
     ]
 
@@ -48,6 +49,8 @@ class DashboardScreen(Screen):
         self.reload()
         # Focus the changes list so keyboard navigation works immediately.
         self.query_one("#changes", ListView).focus()
+        # Live refresh: poll for external changes on a cheap mtime-gated cadence.
+        self.set_interval(1.0, self._tick)
 
     # -- data ------------------------------------------------------------
 
@@ -57,6 +60,25 @@ class DashboardScreen(Screen):
 
     def client(self):
         return self.app.client  # type: ignore[attr-defined]
+
+    # -- live refresh ----------------------------------------------------
+
+    def _tick(self) -> None:
+        # Only poll when this screen is visible (top of the stack), live refresh
+        # is on, and the app isn't suspended into $EDITOR. The mtime probe is
+        # cheap (stat-only); reload only fires when something actually moved.
+        if not self.app.live_refresh:  # type: ignore[attr-defined]
+            return
+        if self is not self.app.screen:  # type: ignore[attr-defined]
+            return
+        if self.app.foreground_busy():  # type: ignore[attr-defined]
+            return
+        try:
+            if self.client().has_changed():
+                self.reload()
+        except Exception:
+            # Never let the poller crash the app; the next tick will retry.
+            pass
 
     def reload(self) -> None:
         try:
@@ -89,10 +111,7 @@ class DashboardScreen(Screen):
         )
 
     def _render_dashboard(self, changes: list[Change], specs) -> None:
-        root = self.client().root()
-        self.query_one("#title", Static).update(
-            f"[b]OpenSpec Dashboard[/b]  [dim]{root}[/dim]"
-        )
+        self._render_title()
 
         archived = [c for c in changes if c.archived]
         draft = [c for c in changes if c.stage == ChangeStage.DRAFT]
@@ -157,6 +176,24 @@ class DashboardScreen(Screen):
 
     def action_refresh(self) -> None:
         self.reload()
+        # Re-baseline the change cache so a stale mtime snapshot doesn't trigger
+        # one redundant poll reload immediately after a forced refresh.
+        self.client().reset_change_cache()
+
+    def _render_title(self) -> None:
+        try:
+            root = self.client().root()  # cached; no subprocess after first resolve
+        except Exception:
+            root = None
+        label = "[b]OpenSpec Dashboard[/b]"
+        if root is not None:
+            label += f"  [dim]{root}[/dim]"
+        label += f"  {self.app.live_label}"  # type: ignore[attr-defined]
+        self.query_one("#title", Static).update(label)
+
+    def action_toggle_live(self) -> None:
+        self.app.toggle_live_refresh()  # type: ignore[attr-defined]
+        self._render_title()
 
     def action_open_selected(self) -> None:
         changes: ListView = self.query_one("#changes", ListView)

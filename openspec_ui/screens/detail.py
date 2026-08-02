@@ -187,10 +187,17 @@ class DetailScreen(Screen):
         self._notify(f"Reloaded {len(pane.paths())} artifact(s).", style="green")
 
     def _run_editor(self, editor: str, path: Path) -> None:
-        # Suspend the TUI and run the editor in this terminal.
-        cmd = f"{editor} {shlex.quote(str(path))}"
-        with self.app.suspend():  # type: ignore[attr-defined]
-            subprocess.call(cmd, shell=True)
+        # Flag the suspended session so the live-refresh poller skips ticks for
+        # the full editor run (the kanban/dashboard screens are buried under the
+        # detail screen anyway, but this is the explicit race-safety guard).
+        self.app._in_editor = True  # type: ignore[attr-defined]
+        try:
+            # Suspend the TUI and run the editor in this terminal.
+            cmd = f"{editor} {shlex.quote(str(path))}"
+            with self.app.suspend():  # type: ignore[attr-defined]
+                subprocess.call(cmd, shell=True)
+        finally:
+            self.app._in_editor = False  # type: ignore[attr-defined]
 
     def _notify(self, message: str, *, style: str = "white") -> None:
         self.app.bell()  # type: ignore[attr-defined]
