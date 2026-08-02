@@ -46,6 +46,8 @@ class DashboardScreen(Screen):
 
     def on_mount(self) -> None:
         self.reload()
+        # Focus the changes list so keyboard navigation works immediately.
+        self.query_one("#changes", ListView).focus()
 
     # -- data ------------------------------------------------------------
 
@@ -65,6 +67,13 @@ class DashboardScreen(Screen):
             return
         self._changes = changes
         self._render_dashboard(changes, specs)
+        # Highlight the first change (if any) so Enter opens it immediately.
+        changes_list = self.query_one("#changes", ListView)
+        if changes_list._nodes:
+            try:
+                changes_list.index = 0
+            except Exception:
+                pass
 
     # -- rendering ------------------------------------------------------
 
@@ -135,7 +144,7 @@ class DashboardScreen(Screen):
     # -- selection -------------------------------------------------------
 
     def on_list_view_selected(self, event: ListView.Selected) -> None:
-        if event.list.id == "changes" and event.item.name:
+        if event.list_view.id == "changes" and event.item.name:
             self.app.open_detail(event.item.name)  # type: ignore[attr-defined]
 
     # -- actions ---------------------------------------------------------
