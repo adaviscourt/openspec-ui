@@ -1,0 +1,15 @@
+## v0.2.0 (2026-08-02)
+
+### Feat
+
+- add release pipeline (commitizen + trusted-publish CD)
+- confirm before opening $EDITOR from detail view
+- render artifact detail view as markdown
+- implement openspec-ui Textual TUI dashboard, kanban, detail, editor
+- propose add-tui-dashboard change (proposal, specs, design, tasks)
+
+### Fix
+
+- **release**: set git identity before cz bump and chain publish to bump
+- dismiss new-change modal directly instead of via set_timer
+- dashboard uses event.list_view and auto-focuses/Highlights first change
