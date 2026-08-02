@@ -13,6 +13,7 @@ from textual.screen import Screen
 from textual.widgets import Footer, Header, Static, TabbedContent, TabPane
 
 from openspec_ui.client import OpenSpecError
+from openspec_ui.screens.confirm import ConfirmScreen
 
 
 # Order of the artifact tabs. "specs" may list several files in one pane.
@@ -161,6 +162,22 @@ class DetailScreen(Screen):
             self._notify("Nothing to edit in this tab.", style="yellow")
             return
         editor = self.client().editor_command()
+        # Warn the user before the terminal jumps into the editor.
+        self.app.push_screen(  # type: ignore[attr-defined]
+            ConfirmScreen(
+                title="Edit artifact",
+                message=(
+                    f"This will open {len(pane.paths())} artifact(s) in "
+                    f"{editor}. The TUI will suspend while you edit. Proceed?"
+                ),
+            ),
+            lambda confirmed: self._after_edit_confirm(confirmed, pane, editor),
+        )
+
+    def _after_edit_confirm(self, confirmed: bool, pane: "ArtifactPane", editor: str) -> None:
+        if not confirmed:
+            self._notify("Edit cancelled.", style="yellow")
+            return
         if editor == "vi":
             self._notify("$EDITOR not set; using vi.", style="yellow")
         for path in pane.paths():
