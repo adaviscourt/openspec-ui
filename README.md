@@ -1,5 +1,9 @@
 # openspec-ui
 
+> **Unofficial.** `openspec-ui` is a community-built tool and is **not
+> affiliated with, endorsed by, or sponsored by [Fission-AI/OpenSpec](https://github.com/Fission-AI/OpenSpec).**
+> It consumes the `openspec` CLI over subprocess as a third-party client.
+
 An interactive, keyboard-driven terminal UI for visualizing and managing your
 [OpenSpec](https://github.com/Fission-AI/OpenSpec) changes and specs.
 
@@ -41,6 +45,39 @@ replaceable (a future SvelteKit web UI could reuse the same data contract).
 
 Alpha. Built with [Textual](https://textual.textualize.io/). Supports OpenSpec
 CLI `1.7.x` (`@fission-ai/openspec`).
+
+## Releases
+
+Releases are **fully automated**. Maintainers never edit the version field by
+hand.
+
+1. Conventional commits land on `main` (via PRs).
+2. On each push to `main`, CI runs [`commitizen`](https://commitizen-tools.github.io/commitizen/)
+   (`cz bump --yes --changelog`), which determines the next semver from the
+   commit log, updates `version` in `pyproject.toml`, updates `CHANGELOG.md`,
+   and creates/pushes a `v<version>` tag.
+3. The tag push triggers a second CI job that builds the wheel+sdist and
+   publishes them to [PyPI](https://pypi.org/project/openspec-ui/) using
+   **trusted publishing (OIDC)** — no stored API tokens.
+4. `feat:`/`fix:`/breaking commits release; pure `chore:`/`docs:` commits do
+   not (commitizen determines there is no increment).
+
+### Trusted publisher setup (one-time, manual)
+
+Before the publish job works, register a trusted publisher on
+[pypi.org](https://pypi.org) once:
+
+- **PyPI project:** `openspec-ui` (create it if it does not yet exist).
+- **GitHub repo:** `mrn-dk/openspec-ui`.
+- **Workflow filename:** `.github/workflows/release.yml`.
+- **Environment name:** `pypi` (the publish job uses `environment: pypi`).
+
+This is a web step on pypi.org that cannot be automated from within the repo.
+Until it is done, the publish job will fail with an OIDC error; the build
+artifacts still exist in the workflow run and can be uploaded manually.
+
+The first release also needs a seeded `v0.1.0` tag (commitizen bumps
+*relative* to an existing tag); after that, `cz bump` always has a reference.
 
 ## Contributing
 

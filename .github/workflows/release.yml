@@ -1,0 +1,89 @@
+name: release
+
+# Automated release pipeline:
+#   push to main → cz bump (version + changelog + v<version> tag)
+#   push of v* tag → build + publish to PyPI (trusted publishing / OIDC)
+# See README "Releases" for the ritual and "Trusted publisher setup" for the
+# one-time pypi.org registration this depends on.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  # Job 1: on every push to main, let commitizen decide whether a release is
+  # warranted. feat/fix/breaking → bump version, update CHANGELOG.md, create +
+  # push a v<version> tag. Pure chore/docs → no tag, no publish.
+  bump:
+    name: Commitizen bump
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # commitizen needs the full history to read the log
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.x"
+
+      - name: Set up Python
+        run: uv python install
+
+      - name: Install commitizen
+        run: uv tool install "commitizen==4.9.1"
+
+      - name: Bump
+        run: cz bump --yes --changelog
+
+      - name: Push bump commit and tag
+        # If cz bump made no changes (chore/docs-only), there is nothing to push.
+        run: |
+          if [ -n "$(git status --porcelain pyproject.toml CHANGELOG.md)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pyproject.toml CHANGELOG.md
+            git commit -m "chore: bump version [skip ci]"
+            git push
+            # push the tag created by cz bump (v<version>)
+            git push --tags
+            echo "Pushed bump commit + tag."
+          else
+            echo "No version increment — nothing to push."
+          fi
+
+  # Job 2: on push of a v* tag, build and publish to PyPI via trusted publishing.
+  # Tag pushes from the default GITHUB_TOKEN can fail to trigger downstream
+  # workflows; the "tag push triggers publish" design assumes tag pushes do
+  # fire this job's `on: push: tags` trigger. If that turns out not to hold,
+  # grant `actions: write` or use a PAT for the bump job's push (see Open
+  # Questions in design.md).
+  publish:
+    name: Build & publish to PyPI
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write     # OIDC trusted publishing — no stored token
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.x"
+
+      - name: Set up Python
+        run: uv python install
+
+      - name: Build wheel + sdist
+        run: uv build
+
+      - name: Publish to PyPI (trusted publishing / OIDC)
+        run: uv publish

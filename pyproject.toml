@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "openspec-ui"
 version = "0.1.0"
-description = "An interactive Textual TUI for visualizing and managing your OpenSpec changes and specs."
+description = "An unofficial, community-built interactive TUI for visualizing and managing OpenSpec changes and specs. Not affiliated with Fission-AI/OpenSpec."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -32,7 +32,18 @@ dependencies = [
 openspec-ui = "openspec_ui.main:main"
 
 [project.urls]
-Homepage = "https://github.com/Fission-AI/OpenSpec"
+Homepage = "https://github.com/mrn-dk/openspec-ui"
+Repository = "https://github.com/mrn-dk/openspec-ui"
+Issues = "https://github.com/mrn-dk/openspec-ui/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["openspec_ui"]
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+version = "0.1.0"
+version_provider = "pep621"
+version_scheme = "semver"
+tag_format = "v$version"
+update_changelog_on_bump = true
+changelog_incremental = true
