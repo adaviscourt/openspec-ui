@@ -51,8 +51,8 @@ class NewChangeScreen(ModalScreen):
         success, message = client.new_change(name)
         if success:
             self._status(f"[green]{message}[/green]")
-            # Notify the parent screen to refresh, then close.
-            self.set_timer(0.4, lambda: self.dismiss(("created", name)))
+            # Close the modal and report the new change to the app.
+            self.dismiss(("created", name))
         else:
             self._status(f"[red]{message}[/red]")
 
