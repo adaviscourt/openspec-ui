@@ -1,3 +1,9 @@
+## v0.3.0 (2026-08-02)
+
+### Feat
+
+- **tui**: live-refreshing kanban and dashboard
+
 ## v0.2.1 (2026-08-02)
 
 ### Fix
