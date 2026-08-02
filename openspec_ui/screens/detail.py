@@ -6,6 +6,7 @@ import shlex
 import subprocess
 from pathlib import Path
 
+from rich.markdown import Markdown
 from textual.binding import Binding
 from textual.containers import Vertical
 from textual.screen import Screen
@@ -21,9 +22,12 @@ ARTIFACT_ORDER = ["proposal", "design", "tasks", "specs"]
 class ArtifactPane(TabPane):
     """A tab pane that renders one artifact (or a group of spec files) read-only.
 
-    The content is read from disk on mount and again whenever `reload_content`
-    is called (e.g. after an edit). We render raw markdown as plain monospace
-    text so ASCII diagrams and code blocks keep their alignment (per spec).
+    Single artifacts are rendered as rich markdown (headings, bold, lists,
+    fenced code blocks in monospace). When multiple spec files share a pane,
+    each is rendered under a header as plain monospace text — Static can't
+    compose several Markdown documents cleanly in one view, and plain text
+    preserves ASCII alignment just as well. Content is re-read from disk on
+    every render (thin-client: nothing is cached).
     """
 
     def __init__(self, title: str, paths: list[Path], pane_id: str) -> None:
@@ -44,6 +48,16 @@ class ArtifactPane(TabPane):
         if not self._paths:
             static.update("[dim](no artifact)[/dim]")
             return
+        if len(self._paths) == 1:
+            p = self._paths[0]
+            try:
+                text = self.app.client.read_artifact(p)  # type: ignore[attr-defined]
+            except OpenSpecError as exc:
+                static.update(f"[red]Error reading {p.name}:[/red] {exc}")
+                return
+            static.update(Markdown(text))
+            return
+        # Multiple files: plain monospace under headers (ASCII preserved).
         parts: list[str] = []
         for p in self._paths:
             try:
@@ -55,7 +69,6 @@ class ArtifactPane(TabPane):
         static.update("\n\n".join(parts))
 
     def reload_content(self) -> None:
-        # Re-read every file in this pane from disk (thin-client: never cached).
         self.render_content()
 
 
@@ -102,9 +115,7 @@ class DetailScreen(Screen):
             paths = artifact_paths.get(art_id, [])
             pane_id = f"pane-{art_id}"
             self._pane_ids.append(pane_id)
-            tabs.add_pane(
-                ArtifactPane(art_id.capitalize(), paths, pane_id=pane_id)
-            )
+            tabs.add_pane(ArtifactPane(art_id.capitalize(), paths, pane_id=pane_id))
         # Default to the first tab.
         if self._pane_ids:
             tabs.active = self._pane_ids[0]
