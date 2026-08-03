@@ -1,3 +1,9 @@
+## v0.5.0 (2026-08-03)
+
+### Feat
+
+- merge tui-experience — test suite, screenshots, README focus (#14)
+
 ## v0.4.0 (2026-08-03)
 
 ### Feat
