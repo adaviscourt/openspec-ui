@@ -88,7 +88,7 @@ class DashboardScreen(Screen):
     # -- compose --------------------------------------------------------
 
     def compose(self) -> None:
-        yield Header(show_clock=False)
+        yield Header(show_clock=False, icon="")
         yield Static("", id="title")
         yield FilterBar(id="filter")
         yield Horizontal(
@@ -329,12 +329,16 @@ class DashboardScreen(Screen):
                 self._show_specs_empty("No specs yet.")
             return
         self._show_specs_empty(None)
+        # Pad names to the longest so the counts line up in a column, matching
+        # the changes table above rather than sitting ragged beneath it.
+        name_width = max(len(spec.name) for spec in specs)
         for spec in specs:
             noun = "requirement" if spec.requirement_count == 1 else "requirements"
             specs_list.append(
                 ListItem(
                     Label(
-                        f"{spec.name}  [$text-muted]{spec.requirement_count} {noun}[/]"
+                        f"{spec.name:<{name_width}}  "
+                        f"[$text-muted]{spec.requirement_count:>3} {noun}[/]"
                     ),
                     name=spec.name,
                 )

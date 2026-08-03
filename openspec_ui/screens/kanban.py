@@ -118,7 +118,7 @@ class KanbanScreen(Screen):
         self._filter = ""
 
     def compose(self) -> None:
-        yield Header(show_clock=False)
+        yield Header(show_clock=False, icon="")
         yield Static("Kanban — change pipeline", id="title")
         yield FilterBar(id="filter")
         with Horizontal(id="board"):

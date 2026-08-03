@@ -29,7 +29,7 @@ class SpecDetailScreen(Screen):
         self.spec_name = spec_name
 
     def compose(self):
-        yield Header(show_clock=False)
+        yield Header(show_clock=False, icon="")
         yield Static("", id="title")
         yield VerticalScroll(id="spec-body")
         yield StatusBar()

@@ -195,7 +195,7 @@ class DetailScreen(Screen):
         self._apply_toc()
 
     def compose(self) -> None:
-        yield Header(show_clock=False)
+        yield Header(show_clock=False, icon="")
         yield Static("", id="title")
         yield TabbedContent(id="tabs")
         yield StatusBar()

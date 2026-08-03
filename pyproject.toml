@@ -51,3 +51,16 @@ version_scheme = "semver"
 tag_format = "v$version"
 update_changelog_on_bump = true
 changelog_incremental = true
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+]
+
+[tool.pytest.ini_options]
+# Tests drive the Textual app through its async test pilot, so every test
+# coroutine is a real async test; auto mode saves marking each one.
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["tests"]
