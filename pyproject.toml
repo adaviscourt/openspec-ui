@@ -24,8 +24,12 @@ classifiers = [
 ]
 # The openspec CLI is consumed over subprocess; supported range mirrors the
 # @fission-ai/openspec --json shapes this client parses (tested against 1.7.0).
+# Floor is 1.0 because the UI relies on theme semantic tokens, `Provider`-based
+# command palette discovery, `Widget.loading`, `action_show_help_panel` and
+# `Digits` — features that landed across the 0.8x series. Pinning to the 1.x
+# line avoids asserting an exact minor for each; tested against 8.2.x.
 dependencies = [
-    "textual>=0.86.0",
+    "textual>=1.0.0",
 ]
 
 [project.scripts]

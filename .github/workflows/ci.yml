@@ -38,3 +38,23 @@ jobs:
           uv venv --seed .import-check
           .import-check/bin/python -m pip install --quiet dist/*.whl
           .import-check/bin/python -c "import openspec_ui; from openspec_ui.main import main; assert callable(main); print('import OK')"
+
+      # The stylesheet is package data, not a module, so nothing above would
+      # catch it going missing from the wheel — the app would install fine and
+      # then fail at startup with no CSS. Resolve it the way Textual does, from
+      # the installed package rather than from the source checkout.
+      - name: Stylesheet ships in the wheel
+        run: |
+          .import-check/bin/python - <<'PY'
+          from importlib.resources import files
+
+          from openspec_ui.app import OpenSpecUIApp
+
+          stylesheet = files("openspec_ui").joinpath(OpenSpecUIApp.CSS_PATH)
+          if not stylesheet.is_file():
+              raise SystemExit(f"::error::{OpenSpecUIApp.CSS_PATH} missing from the wheel")
+          text = stylesheet.read_text(encoding="utf-8")
+          if "StatusBar" not in text:
+              raise SystemExit("::error::stylesheet is present but looks truncated")
+          print(f"stylesheet OK ({len(text)} bytes)")
+          PY

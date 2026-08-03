@@ -16,34 +16,6 @@ class ConfirmScreen(ModalScreen):
     trigger the destructive action.
     """
 
-    CSS = """
-    ConfirmScreen {
-        align: center middle;
-    }
-    #confirm-box {
-        width: 64;
-        max-width: 90%;
-        height: auto;
-        border: round $primary;
-        background: $panel;
-        padding: 1 2;
-    }
-    #confirm-title {
-        text-style: bold;
-        padding-bottom: 1;
-    }
-    #confirm-message {
-        padding-bottom: 1;
-    }
-    #confirm-buttons {
-        align-horizontal: right;
-        height: auto;
-    }
-    #confirm-buttons Button {
-        margin-left: 1;
-    }
-    """
-
     BINDINGS = [Binding("escape", "cancel", "Cancel", show=True)]
 
     def __init__(self, title: str, message: str) -> None:

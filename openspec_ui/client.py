@@ -18,6 +18,11 @@ __all__ = [
     "OpenSpecError",
     "Change",
     "Spec",
+    "SpecDetail",
+    "Requirement",
+    "Task",
+    "TaskSection",
+    "parse_tasks",
     "ChangeStage",
     "OpenSpecClient",
 ]
@@ -89,7 +94,105 @@ class Spec:
     requirement_count: int
 
 
+@dataclass
+class Task:
+    """One checklist item from a change's `tasks.md`."""
+
+    text: str
+    done: bool
+
+
+@dataclass
+class TaskSection:
+    """A `## heading` in `tasks.md` and the checklist items beneath it."""
+
+    title: str
+    tasks: list[Task]
+
+    @property
+    def completed(self) -> int:
+        return sum(1 for task in self.tasks if task.done)
+
+    @property
+    def total(self) -> int:
+        return len(self.tasks)
+
+    @property
+    def label(self) -> str:
+        return f"{self.completed}/{self.total}"
+
+
+@dataclass
+class Requirement:
+    """One requirement of a spec, with its scenarios as raw markdown."""
+
+    text: str
+    scenarios: list[str]
+
+
+@dataclass
+class SpecDetail:
+    """A spec's overview plus its requirements, as `openspec show` reports them."""
+
+    name: str
+    title: str
+    overview: str
+    requirements: list[Requirement]
+
+
 _KEBAB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$")
+
+# `## 1. Section name` / `## Section name`
+_SECTION_RE = re.compile(r"^\s{0,3}#{2,3}\s+(?P<title>.+?)\s*$")
+# `- [ ] 1.1 do the thing` / `* [x] do the thing`
+_TASK_RE = re.compile(r"^\s*[-*+]\s+\[(?P<mark>[ xX])\]\s*(?P<text>.*?)\s*$")
+
+
+def parse_tasks(text: str) -> list[TaskSection]:
+    """Parse a `tasks.md` into its sections and checklist items.
+
+    Returns an empty list when the file contains no checkbox items at all, which
+    is the caller's signal to fall back to rendering the file as markdown rather
+    than showing a misleading empty checklist. Items appearing before any
+    heading are collected under an untitled leading section, so a flat task list
+    is not silently dropped.
+    """
+    sections: list[TaskSection] = []
+    current: TaskSection | None = None
+    in_fence = False
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        # Never read checkboxes out of a fenced code block — task files often
+        # show example markup.
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+
+        task_match = _TASK_RE.match(line)
+        if task_match:
+            if current is None:
+                current = TaskSection(title="", tasks=[])
+                sections.append(current)
+            current.tasks.append(
+                Task(
+                    text=task_match.group("text"),
+                    done=task_match.group("mark").lower() == "x",
+                )
+            )
+            continue
+
+        section_match = _SECTION_RE.match(line)
+        if section_match:
+            current = TaskSection(title=section_match.group("title"), tasks=[])
+            sections.append(current)
+
+    # Drop headings that carried no checklist items, and report "no checklist"
+    # rather than a list of empty sections.
+    sections = [section for section in sections if section.tasks]
+    return sections
 
 
 def is_valid_change_name(name: str) -> bool:
@@ -154,6 +257,12 @@ class OpenSpecClient:
     # -- reads -----------------------------------------------------------
 
     def root(self) -> Path:
+        # Served from cache after the first resolve. The live-refresh poller
+        # calls this on every tick via has_changed(); without the fast path it
+        # spawns `openspec list` once a second, which is exactly the subprocess
+        # the mtime gate exists to avoid.
+        if self._root_cache is not None:
+            return self._root_cache
         data = self._run_json(["list"])
         root_obj = data.get("root") if isinstance(data, dict) else None
         root_path = root_obj.get("path") if isinstance(root_obj, dict) else None
@@ -293,6 +402,37 @@ class OpenSpecClient:
                 )
             )
         return specs
+
+    def show_spec(self, name: str) -> SpecDetail:
+        """Return a spec's overview and requirements via `openspec show --type spec`.
+
+        Read through the CLI rather than by parsing `spec.md` ourselves, so the
+        app stays on the CLI's contract (thin-client invariant).
+        """
+        data = self._run_json(["show", name, "--type", "spec", "--no-interactive"])
+        if not isinstance(data, dict):
+            raise OpenSpecError(f"Unexpected show output for spec '{name}'.")
+        requirements: list[Requirement] = []
+        for entry in data.get("requirements") or []:
+            if not isinstance(entry, dict):
+                continue
+            scenarios = [
+                scenario.get("rawText", "")
+                for scenario in (entry.get("scenarios") or [])
+                if isinstance(scenario, dict)
+            ]
+            requirements.append(
+                Requirement(
+                    text=(entry.get("text") or "").strip(),
+                    scenarios=[s for s in scenarios if s.strip()],
+                )
+            )
+        return SpecDetail(
+            name=data.get("id") or name,
+            title=data.get("title") or name,
+            overview=(data.get("overview") or "").strip(),
+            requirements=requirements,
+        )
 
     def status(self, change_name: str) -> dict:
         """Return parsed `openspec status --change <name> --json` (artifact paths, progress)."""

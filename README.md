@@ -21,18 +21,57 @@ uvx openspec-ui
 Run it from inside any directory containing an `openspec/` root (or a
 subdirectory of one). Requires the `openspec` CLI on PATH.
 
+Requires Python 3.10+ and [Textual](https://textual.textualize.io/) 1.0 or
+newer (installed automatically).
+
 ## What it does
 
-- **Dashboard** — lists changes (draft / in-progress / completed / archived) with
-  task progress bars, and specs with requirement counts.
-- **Kanban** — a pipeline view of changes by stage, for at-a-glance status.
-- **Detail view** — renders a change's artifacts (`proposal.md`, `design.md`,
-  `specs/**`, `tasks.md`) read-only as markdown (ASCII diagrams and code
-  blocks stay aligned in monospace). Switch artifacts with arrow keys.
+- **Dashboard** — an aligned table of changes (stage, name, progress, tasks,
+  last modified) over headline counts of specs and of changes per stage.
+  Specs are listed with their requirement counts.
+- **Kanban** — a pipeline view of changes by stage, each column and card
+  carrying that stage's colour, for at-a-glance status.
+- **Change detail** — renders a change's artifacts (`proposal.md`,
+  `design.md`, `specs/**`) as scrollable markdown with a navigable table of
+  contents; ASCII diagrams and code blocks stay aligned in monospace. When an
+  artifact resolves to several files, each gets its own tab.
+- **Tasks** — a change's `tasks.md` rendered as its checklist, one section per
+  heading with a done/total count. Read-only; edits go through `$EDITOR`.
+- **Spec browser** — open a spec to read its overview and requirements, each
+  expandable to reveal its scenarios.
+- **Filter** — press `/` to narrow the changes and specs by name.
 - **Edit** — press `e` to open the current artifact in `$EDITOR`; the view
   reloads from disk when the editor exits.
 - **New change** — press `n` to create a change via `openspec new change`.
-- **Command palette** — `Ctrl+P` for actions.
+- **Command palette** — `Ctrl+P` for fuzzy-searchable actions, including
+  jumping straight to any change or spec by name, and switching theme.
+- **Live refresh** — open views re-read from disk as things change on disk;
+  press `p` to pause.
+
+### Keys
+
+Press `?` at any time for the bindings available on the current screen.
+
+| Key | Does |
+| --- | --- |
+| `?` | Show key bindings for the current screen |
+| `Ctrl+P` | Command palette (actions, jump to change/spec, theme) |
+| `/` | Filter the current listing by name (`escape` clears) |
+| `enter` | Open the selected change or spec |
+| `k` / `d` | Kanban / dashboard |
+| `n` | New change |
+| `e` | Edit the current artifact in `$EDITOR` |
+| `r` | Refresh now |
+| `p` | Pause or resume live refresh |
+| `t` | Toggle the table of contents (change detail) |
+| `q` | Quit |
+
+### Theming
+
+`openspec-ui` ships no palette of its own — all colour comes from the active
+Textual theme, so it follows your terminal. Switch themes in-session from the
+command palette (`Ctrl+P` → *Theme*). Nothing is written to disk: the app
+persists no state, theme included.
 
 ## Design
 

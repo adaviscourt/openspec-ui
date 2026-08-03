@@ -9,27 +9,6 @@ from textual.widgets import Input, Label
 
 
 class NewChangeScreen(ModalScreen):
-    CSS = """
-    NewChangeScreen {
-        align: center middle;
-    }
-    #new-change {
-        width: 60;
-        max-width: 90%;
-        height: auto;
-        border: round $primary;
-        background: $panel;
-        padding: 1 2;
-    }
-    Label.title {
-        text-style: bold;
-        padding-bottom: 1;
-    }
-    #status {
-        padding-top: 1;
-    }
-    """
-
     BINDINGS = [Binding("escape", "cancel", "Cancel", show=True)]
 
     def compose(self):

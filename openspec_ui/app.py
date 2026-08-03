@@ -4,65 +4,50 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from textual.app import App, ComposeResult
+from textual.app import App
 from textual.binding import Binding
+from textual.reactive import reactive
 
 from openspec_ui.client import OpenSpecClient
+from openspec_ui.commands import NavigationCommands, OpenSpecItems
 from openspec_ui.screens.dashboard import DashboardScreen
 from openspec_ui.screens.kanban import KanbanScreen
 from openspec_ui.screens.detail import DetailScreen
-from openspec_ui.screens.palette import CommandPaletteScreen
 from openspec_ui.screens.new_change import NewChangeScreen
+from openspec_ui.screens.spec_detail import SpecDetailScreen
 
 
 class OpenSpecUIApp(App):
     """Interactive dashboard for an OpenSpec root (thin client; owns no state)."""
 
-    CSS = """
-    Screen {
-        background: $surface;
-    }
-    #board {
-        height: 1fr;
-    }
-    .column {
-        width: 1fr;
-        border: round $primary-background 50%;
-        padding: 0 1;
-        margin: 0 1;
-    }
-    .column-title {
-        text-style: bold;
-        color: $text;
-        background: $primary-background;
-        padding: 0 1;
-        width: 100%;
-    }
-    .column-list {
-        height: 1fr;
-    }
-    .card {
-        width: 100%;
-    }
-    """
+    # All styling lives in app.tcss — one stylesheet, semantic tokens only.
+    CSS_PATH = "app.tcss"
 
     TITLE = "openspec-ui"
     SUB_TITLE = "manage your openspecs"
 
+    # Textual's own palette providers (theme switcher, screenshot, …) plus ours.
+    COMMANDS = App.COMMANDS | {NavigationCommands, OpenSpecItems}
+
     BINDINGS = [
-        Binding("ctrl+p", "command_palette", "Command palette", show=True),
+        # `?` is a printable key, so a focused Input swallows it before the
+        # screen sees it — typing "?" into the filter still types a "?".
+        Binding("question_mark", "show_help_panel", "Help", show=True),
         Binding("q", "quit", "Quit", show=True),
         Binding("ctrl+c", "quit", "Quit", show=False),
     ]
+
+    # Ephemeral live-refresh state (NOT persisted — thin-client invariant).
+    # Reactive so every mounted StatusBar re-renders on toggle without each
+    # screen having to push the change itself.
+    live_refresh: reactive[bool] = reactive(True)
 
     def __init__(self, client: OpenSpecClient, root: Path) -> None:
         super().__init__()
         self.client = client
         self.root = root
-        # Ephemeral live-refresh state (NOT persisted — thin-client invariant):
-        # `live_refresh` toggles the poller; `_in_editor` flags a suspended
-        # $EDITOR session so polling never races a half-saved file.
-        self.live_refresh: bool = True
+        # `_in_editor` flags a suspended $EDITOR session so polling never races
+        # a half-saved file.
         self._in_editor: bool = False
 
     # -- lifecycle -------------------------------------------------------
@@ -97,6 +82,9 @@ class OpenSpecUIApp(App):
     def open_detail(self, change_name: str) -> None:
         self.push_screen(DetailScreen(change_name=change_name))
 
+    def open_spec(self, spec_name: str) -> None:
+        self.push_screen(SpecDetailScreen(spec_name=spec_name))
+
     def refresh_active(self) -> None:
         screen = self.screen
         if hasattr(screen, "reload"):
@@ -116,29 +104,7 @@ class OpenSpecUIApp(App):
         """
         return self._in_editor
 
-    @property
-    def live_label(self) -> str:
-        """Glyph shown in screen titles so the live/paused state is always visible."""
-        return "[green]● live[/green]" if self.live_refresh else "[dim]○ paused[/dim]"
-
     # -- modal actions ---------------------------------------------------
-
-    def action_command_palette(self) -> None:
-        self.push_screen(CommandPaletteScreen(), self._palette_result)
-
-    def _palette_result(self, action: str | None) -> None:
-        if not action:
-            return
-        dispatch = {
-            "open_dashboard": self.open_dashboard,
-            "open_kanban": self.open_kanban,
-            "refresh_active": self.refresh_active,
-            "open_new_change": self.open_new_change,
-            "quit": self.exit,
-        }
-        handler = dispatch.get(action)
-        if handler is not None:
-            handler()
 
     def open_new_change(self) -> None:
         self.push_screen(NewChangeScreen(), self._new_change_result)

@@ -1,0 +1,378 @@
+/* openspec-ui stylesheet.
+ *
+ * All styling for the app lives here. Rules reference only Textual's
+ * theme-provided semantic tokens — no hex literals, no fixed colours — so the
+ * interface takes its colour from whichever theme is active, including the
+ * ANSI themes that map onto the terminal's own palette.
+ *
+ * Stage colours are mirrored in openspec_ui/theme.py (STAGE_STYLE); change
+ * both together.
+ */
+
+/* -- app shell ------------------------------------------------------------ */
+
+Screen {
+    background: $surface;
+}
+
+#title {
+    text-style: bold;
+    padding: 0 1;
+}
+
+/* -- status bar ----------------------------------------------------------- */
+/* Sits directly above the Footer. Carries state only — transient messages go
+ * to toasts, so nothing ever overwrites what is shown here. */
+
+StatusBar {
+    height: 1;
+    width: 100%;
+    background: $panel;
+    padding: 0 1;
+}
+
+#status-root {
+    width: 1fr;
+    content-align: left middle;
+}
+
+#status-live {
+    width: auto;
+    content-align: right middle;
+}
+
+/* -- stage identity ------------------------------------------------------- */
+/* Applied to kanban column headings, card accents and dashboard badges.
+ * Tokens match STAGE_STYLE in theme.py exactly, so a stage is the same colour
+ * whether it is drawn by a stylesheet rule or by Content markup in a table
+ * cell. They are all concrete tokens for that reason — see theme.py. */
+
+.stage-draft {
+    color: $foreground-muted;
+}
+
+.stage-active {
+    color: $text-accent;
+}
+
+.stage-completed {
+    color: $text-success;
+}
+
+/* $foreground-disabled resolves for markup but is not exposed to the CSS
+ * parser; 38% alpha is the same value it expands to. */
+.stage-archived {
+    color: $foreground 38%;
+}
+
+/* Column headings sit on a neutral bar and carry the stage in their text
+ * colour only. Tinting the background per stage looks right on truecolor
+ * themes but collapses on ANSI ones, where e.g. $accent-muted and
+ * $text-accent resolve to the same palette entry and the label vanishes. */
+.column-title.stage-draft,
+.column-title.stage-active,
+.column-title.stage-completed,
+.column-title.stage-archived {
+    background: $boost;
+}
+
+/* Cards carry the stage colour as a left accent border. */
+.card.stage-draft {
+    border-left: thick $foreground 30%;
+}
+
+.card.stage-active {
+    border-left: thick $accent;
+}
+
+.card.stage-completed {
+    border-left: thick $success;
+}
+
+.card.stage-archived {
+    border-left: thick $foreground 15%;
+}
+
+/* -- kanban --------------------------------------------------------------- */
+
+#board {
+    height: 1fr;
+}
+
+.column {
+    width: 1fr;
+    border: round $foreground 20%;
+    padding: 0 1;
+    margin: 0 1;
+}
+
+.column-title {
+    text-style: bold;
+    padding: 0 1;
+    width: 100%;
+    height: 1;
+}
+
+.column-title-name {
+    width: 1fr;
+    /* A heading that wraps to two lines pushes that column's cards down and
+     * breaks alignment with every other column. */
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+.column-title-count {
+    width: auto;
+    text-align: right;
+    padding-left: 1;
+}
+
+.column-list {
+    height: 1fr;
+    background: transparent;
+}
+
+.card {
+    width: 100%;
+    height: auto;
+    padding: 0 1;
+}
+
+.card-name {
+    text-style: bold;
+    width: 100%;
+    /* Truncate rather than wrap: a name broken mid-word across two lines
+     * misaligns every card below it in the column. */
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+.card-progress {
+    width: 100%;
+    /* Same reason as the name: a wrapped bar costs a row and misaligns the
+     * cards below it. */
+    text-wrap: nowrap;
+}
+
+.card-tasks {
+    color: $foreground-muted;
+    width: 100%;
+}
+
+/* ListItem paints its own background; let the column show through so the
+ * card's stage border is what carries the colour. */
+.column-list > ListItem {
+    background: transparent;
+    padding: 0;
+    margin-bottom: 1;
+}
+
+/* -- filter bar ----------------------------------------------------------- */
+
+FilterBar {
+    height: auto;
+    padding: 0 1;
+}
+
+.filter-prompt {
+    width: 2;
+    color: $text-accent;
+    text-style: bold;
+    content-align: left middle;
+}
+
+FilterBar Input {
+    width: 1fr;
+    border: none;
+    background: $boost;
+    padding: 0 1;
+}
+
+/* -- dashboard ------------------------------------------------------------ */
+
+#stats {
+    height: auto;
+    padding: 0 1;
+}
+
+.stat {
+    width: 1fr;
+    height: auto;
+}
+
+.stat Digits {
+    color: $text-accent;
+    width: auto;
+}
+
+.stat-label {
+    color: $text-muted;
+}
+
+#body {
+    height: 1fr;
+    padding: 0 1;
+}
+
+#changes_section, #specs_section {
+    text-style: bold;
+    padding: 1 0 0 0;
+}
+
+#changes {
+    height: auto;
+    max-height: 60%;
+    background: transparent;
+}
+
+#specs {
+    height: auto;
+    background: transparent;
+}
+
+#changes_empty, #specs_empty {
+    height: auto;
+    padding: 1 0;
+}
+
+/* -- change detail -------------------------------------------------------- */
+
+#tabs {
+    height: 1fr;
+}
+
+.artifact-viewer {
+    height: 1fr;
+    background: transparent;
+}
+
+.artifact-files {
+    height: 1fr;
+}
+
+/* -- tasks checklist ------------------------------------------------------ */
+
+.tasks-body {
+    height: 1fr;
+    padding: 0 1;
+}
+
+.tasks-summary {
+    text-style: bold;
+    padding-bottom: 1;
+}
+
+.task-section {
+    border: none;
+    background: $boost;
+    margin: 0;
+}
+
+.task-section CollapsibleTitle {
+    padding: 0 1;
+}
+
+.task-item {
+    padding: 0 1;
+    width: 100%;
+}
+
+/* -- spec detail ---------------------------------------------------------- */
+
+#spec-body {
+    height: 1fr;
+    padding: 0 1;
+}
+
+.spec-overview {
+    background: transparent;
+    margin: 0;
+    padding: 0;
+}
+
+.spec-count {
+    color: $text-muted;
+    padding: 1 0 0 0;
+}
+
+.requirement {
+    border: none;
+    background: $boost;
+    margin: 0;
+}
+
+.requirement CollapsibleTitle {
+    padding: 0 1;
+}
+
+.requirement-empty {
+    color: $text-muted;
+    padding: 0 1;
+}
+
+/* -- empty states --------------------------------------------------------- */
+
+.empty-state {
+    width: 100%;
+    height: 1fr;
+    content-align: center middle;
+    text-align: center;
+    color: $text-muted;
+}
+
+/* -- new-change modal ----------------------------------------------------- */
+
+NewChangeScreen {
+    align: center middle;
+}
+
+#new-change {
+    width: 60;
+    max-width: 90%;
+    height: auto;
+    border: round $primary;
+    background: $panel;
+    padding: 1 2;
+}
+
+Label.title {
+    text-style: bold;
+    padding-bottom: 1;
+}
+
+#status {
+    padding-top: 1;
+}
+
+/* -- confirm modal -------------------------------------------------------- */
+
+ConfirmScreen {
+    align: center middle;
+}
+
+#confirm-box {
+    width: 64;
+    max-width: 90%;
+    height: auto;
+    border: round $primary;
+    background: $panel;
+    padding: 1 2;
+}
+
+#confirm-title {
+    text-style: bold;
+    padding-bottom: 1;
+}
+
+#confirm-message {
+    padding-bottom: 1;
+}
+
+#confirm-buttons {
+    align-horizontal: right;
+    height: auto;
+}
+
+#confirm-buttons Button {
+    margin-left: 1;
+}
