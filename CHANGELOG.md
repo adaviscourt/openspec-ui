@@ -1,3 +1,9 @@
+## v0.4.0 (2026-08-03)
+
+### Feat
+
+- **tui**: revamp the TUI experience (#11)
+
 ## v0.3.0 (2026-08-02)
 
 ### Feat
