@@ -95,3 +95,65 @@ class TestPollingCost:
         for _ in range(3):
             assert client.root() == first
         assert calls == [], f"root() re-resolved via subprocess: {calls}"
+
+
+class TestArchivedChanges:
+    """`openspec list` omits archived changes; the client reads the archive dir."""
+
+    @staticmethod
+    def _client(tmp_path, monkeypatch, active=()):
+        changes = tmp_path / "openspec" / "changes"
+        (changes / "archive").mkdir(parents=True)
+        for name in active:
+            (changes / name).mkdir()
+        client = OpenSpecClient(openspec_cmd="openspec-must-not-be-called")
+        client._root_cache = tmp_path
+        listed = [
+            {"name": name, "completedTasks": 1, "totalTasks": 2, "status": "in-progress"}
+            for name in active
+        ]
+        monkeypatch.setattr(client, "_run_json", lambda args: {"changes": listed})
+        return client, changes / "archive"
+
+    def test_archived_changes_are_listed_with_prefix_dropped(self, tmp_path, monkeypatch):
+        client, archive = self._client(tmp_path, monkeypatch, active=["add-live"])
+        older = archive / "2026-11-04-add-old"
+        older.mkdir()
+        (older / "tasks.md").write_text("## 1. Group\n- [x] 1.1 a\n- [ ] 1.2 b\n")
+        (archive / "2026-12-01-add-new").mkdir()
+        (archive / ".gitkeep").write_text("")
+
+        changes = client.list_changes()
+
+        assert [c.name for c in changes] == ["add-live", "add-new", "add-old"]
+        live, new, old = changes
+        assert not live.archived and live.stage == "In Progress"
+        assert new.archived and new.stage == "Archived"
+        assert new.last_modified == "2026-12-01T00:00:00+00:00"
+        assert (old.completed_tasks, old.total_tasks) == (1, 2)
+        assert old.archive_dir == older
+
+    def test_archived_artifacts_come_from_the_archive_folder(self, tmp_path, monkeypatch):
+        client, archive = self._client(tmp_path, monkeypatch)
+        folder = archive / "2026-11-04-add-old"
+        (folder / "specs" / "area" / "cap").mkdir(parents=True)
+        for name in ("proposal.md", "tasks.md"):
+            (folder / name).write_text("# x\n")
+        (folder / "specs" / "area" / "cap" / "spec.md").write_text("# spec\n")
+
+        paths = client.artifact_paths("add-old")
+
+        assert paths == {
+            "proposal": [folder / "proposal.md"],
+            "design": [],
+            "tasks": [folder / "tasks.md"],
+            "specs": [folder / "specs" / "area" / "cap" / "spec.md"],
+        }
+
+    def test_new_change_refuses_an_archived_name(self, tmp_path, monkeypatch):
+        client, archive = self._client(tmp_path, monkeypatch)
+        (archive / "2026-11-04-add-old").mkdir()
+
+        ok, message = client.new_change("add-old")
+
+        assert not ok and "already exists" in message

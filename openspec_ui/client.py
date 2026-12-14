@@ -64,6 +64,8 @@ class Change:
     last_modified: str | None
     raw_status: str | None
     archived: bool = False
+    #: For an archived change, its folder under `changes/archive/`.
+    archive_dir: Path | None = None
 
     @property
     def stage(self) -> str:
@@ -141,6 +143,9 @@ class SpecDetail:
 
 
 _KEBAB_RE = re.compile(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$")
+
+# `openspec archive` names the folder `YYYY-MM-DD-<change>`.
+_ARCHIVE_DIR_RE = re.compile(r"^(?P<date>\d{4}-\d{2}-\d{2})-(?P<name>.+)$")
 
 # `## 1. Section name` / `## Section name`
 _SECTION_RE = re.compile(r"^\s{0,3}#{2,3}\s+(?P<title>.+?)\s*$")
@@ -272,11 +277,15 @@ class OpenSpecClient:
         return self._root_cache
 
     def list_changes(self) -> list[Change]:
+        """Active changes from `openspec list`, then archived changes, newest first.
+
+        `openspec list` leaves archived changes out, so they are read from the
+        archive dir directly (see `list_archived_changes`).
+        """
         data = self._run_json(["list"])
         if not isinstance(data, dict):
             return []
         raw = data.get("changes") or []
-        archived_names = set(self.list_archived_change_names())
         changes: list[Change] = []
         for entry in raw:
             if not isinstance(entry, dict):
@@ -291,22 +300,72 @@ class OpenSpecClient:
                     total_tasks=int(entry.get("totalTasks", 0) or 0),
                     last_modified=entry.get("lastModified"),
                     raw_status=entry.get("status"),
-                    archived=name in archived_names,
                 )
             )
+        changes.extend(self.list_archived_changes())
         return changes
 
-    def list_archived_change_names(self) -> list[str]:
-        """Archived changes are not in `openspec list`; read the archive dir directly."""
-        root = self.root()
-        archive_dir = root / "openspec" / "changes" / "archive"
+    def _archive_dirs(self) -> list[Path]:
+        archive_dir = self.root() / "openspec" / "changes" / "archive"
         if not archive_dir.is_dir():
             return []
         return sorted(
-            entry.name
-            for entry in archive_dir.iterdir()
-            if entry.is_dir() and not entry.name.startswith(".")
+            (
+                entry
+                for entry in archive_dir.iterdir()
+                if entry.is_dir() and not entry.name.startswith(".")
+            ),
+            key=lambda entry: entry.name,
+            reverse=True,
         )
+
+    @staticmethod
+    def _archived_change(folder: Path) -> Change:
+        """Build a Change from an archive folder, read directly from its files.
+
+        The name drops the `YYYY-MM-DD-` prefix `openspec archive` adds, and that
+        date becomes `last_modified`, so the Modified column shows when it was
+        archived. Task counts come from the folder's `tasks.md`.
+        """
+        match = _ARCHIVE_DIR_RE.match(folder.name)
+        name = match.group("name") if match else folder.name
+        last_modified = f"{match.group('date')}T00:00:00+00:00" if match else None
+        completed = total = 0
+        tasks_md = folder / "tasks.md"
+        if tasks_md.is_file():
+            try:
+                sections = parse_tasks(tasks_md.read_text(encoding="utf-8"))
+            except OSError:
+                sections = []
+            completed = sum(section.completed for section in sections)
+            total = sum(section.total for section in sections)
+        return Change(
+            name=name,
+            completed_tasks=completed,
+            total_tasks=total,
+            last_modified=last_modified,
+            raw_status="archived",
+            archived=True,
+            archive_dir=folder,
+        )
+
+    def list_archived_changes(self) -> list[Change]:
+        """Archived changes are not in `openspec list`; read the archive dir directly."""
+        return [self._archived_change(folder) for folder in self._archive_dirs()]
+
+    def list_archived_change_names(self) -> list[str]:
+        """Change names (date prefix dropped) of everything in the archive dir."""
+        return sorted({change.name for change in self.list_archived_changes()})
+
+    def _archive_dir_for(self, change_name: str) -> Path | None:
+        """The archive folder of `change_name`, if it is archived and not active."""
+        if (self.root() / "openspec" / "changes" / change_name).is_dir():
+            return None
+        for folder in self._archive_dirs():
+            match = _ARCHIVE_DIR_RE.match(folder.name)
+            if (match.group("name") if match else folder.name) == change_name:
+                return folder
+        return None
 
     # -- change probe (mtime-gated; no subprocess) ----------------------
 
@@ -468,7 +527,19 @@ class OpenSpecClient:
             raise OpenSpecError(f"Could not parse change show JSON: {exc}") from exc
 
     def artifact_paths(self, change_name: str) -> dict[str, list[Path]]:
-        """Flatten status.artifactPaths into {artifact_id: [existing file paths]}."""
+        """Flatten status.artifactPaths into {artifact_id: [existing file paths]}.
+
+        `openspec status` does not know archived changes, so for one of those the
+        files are found in its archive folder instead.
+        """
+        folder = self._archive_dir_for(change_name)
+        if folder is not None:
+            return {
+                "proposal": [p for p in [folder / "proposal.md"] if p.is_file()],
+                "design": [p for p in [folder / "design.md"] if p.is_file()],
+                "tasks": [p for p in [folder / "tasks.md"] if p.is_file()],
+                "specs": sorted(p for p in (folder / "specs").glob("**/*.md") if p.is_file()),
+            }
         status = self.status(change_name)
         out: dict[str, list[Path]] = {}
         for art_id, art in (status.get("artifactPaths") or {}).items():
